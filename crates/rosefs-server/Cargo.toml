@@ -1,0 +1,33 @@
+[package]
+name = "rosefs-server"
+description = "RoseFS server daemon (rosefsd)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rosefsd"
+path = "src/main.rs"
+
+[dependencies]
+rosefs-proto = { workspace = true, features = ["tokio"] }
+serde.workspace = true
+toml.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tokio = { workspace = true, features = ["fs"] }
+rustls.workspace = true
+tokio-rustls.workspace = true
+rcgen.workspace = true
+sha2.workspace = true
+hex.workspace = true
+rand.workspace = true
+libc.workspace = true
+inotify.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

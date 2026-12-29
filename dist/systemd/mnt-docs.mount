@@ -1,0 +1,19 @@
+# Mounts rosefs://nas/docs on /mnt/docs.
+# The unit name must match Where= (systemd-escape -p --suffix=mount /mnt/docs).
+# mount(8) looks for its helper in /sbin only (not /usr/bin, unless the distribution
+# has merged them): ln -s /usr/bin/rosefs /sbin/mount.rosefs
+[Unit]
+Description=RoseFS share docs on nas
+After=network-online.target
+Wants=network-online.target
+
+[Mount]
+What=rosefs://nas/docs
+Where=/mnt/docs
+Type=rosefs
+# _netdev: network filesystem ordering; uid/gid: owner of all files (like CIFS).
+Options=_netdev,config=/etc/rosefs/client.toml,uid=1000,gid=1000
+TimeoutSec=30
+
+[Install]
+WantedBy=remote-fs.target

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # Release runs the same checks on the tagged commit before it builds anything.
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-10-16, master
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The end-to-end tests mount with FUSE as an ordinary user, run an sshd of their own, and
+      # mount as root of a user namespace, which Ubuntu forbids by default.
+      - name: Prepare for the end-to-end tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fuse3 openssh-server
+          sudo mkdir -p /run/sshd
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test
+        env:
+          # Fail instead of skipping if FUSE does not work here.
+          ROSEFS_REQUIRE_FUSE: "1"
+        run: cargo test --workspace --locked --no-fail-fast
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the server image
+        run: docker build -t rosefsd .
+      - name: Try the image
+        run: |
+          docker run -d --name rosefsd -v "$PWD/docs:/share:ro" \
+            --cap-drop ALL --cap-add DAC_READ_SEARCH --security-opt no-new-privileges:true --read-only rosefsd
+          sleep 3
+          docker logs rosefsd
+          [ "$(docker inspect -f '{{.State.Running}}' rosefsd)" = true ]
+          docker logs rosefsd 2>&1 | grep -q 'initial read-only token'

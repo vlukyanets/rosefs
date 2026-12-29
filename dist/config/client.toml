@@ -1,0 +1,72 @@
+# RoseFS client configuration — /etc/rosefs/client.toml
+# Used by `mount.rosefs` (systemd .mount units) and `rosefs mount`.
+
+[defaults]
+# Block cache, offline journal and upload queue; one subdirectory per mount.
+cache_dir = "/var/cache/rosefs"
+# keep-both | server-wins | client-wins | newest-wins
+conflict_policy = "keep-both"
+# "tls" (default), "token" (encrypted with keys from the token, no certificates) or
+# "none" (plain TCP) — must match the server. "ssh": log in with SSH instead of a token, if the
+# server allows it, see dist/ssh/README.md. As a mount option: `transport=`, as mount(8) drops
+# `encryption=`.
+encryption = "tls"
+attr_ttl_secs = 1
+# How long cached metadata is trusted without asking the server. While the server
+# pushes change notifications this is extended to at least 30 s.
+metadata_ttl_secs = 3
+reconnect_secs = 5
+connect_timeout_secs = 5
+io_timeout_secs = 30
+# Ask for zstd compression of protocol frames, independent of `encryption`: it works over
+# TLS and over plain TCP alike. What is compressed (all | metadata | off) is decided per
+# share on the server; `rosefs status` shows the result.
+compression = true
+# Threads serving FUSE requests. More are started while all of them wait, so a slow
+# transfer does not block other file operations.
+threads = 8
+# Read-ahead when a partially cached file is read sequentially. Files are cached in
+# 256 KiB blocks and fetched on demand; only changed blocks are uploaded.
+readahead = "4M"
+# Opening a file for writing fetches what is missing of it, up to this much. Larger files are
+# changed in place: only the parts that are touched are fetched. If such a file is changed on
+# the server while the client is offline, there is no complete conflict copy: what was changed
+# here goes to `conflicts/` in the cache. 0 = always fetch the whole file.
+write_fetch_limit = "16M"
+# client_name = "my-laptop"   # defaults to the hostname
+
+# Per-mount cache size limit: bytes or "500M", "10G", "1.5T" (binary units); 0 = unlimited.
+# Files that are open or have unsynced changes are never evicted.
+cache_max_size = "10G"
+# lru (least recently opened) | lfu (least often opened) | fifo (oldest download)
+# | largest-first (biggest files first)
+eviction_policy = "lru"
+# When over the limit, evict down to this fraction of it.
+cache_low_watermark = 0.9
+
+# Trusted/revoked server certificates, managed with `rosefs trust add|list|revoke|remove`.
+known_servers = "/etc/rosefs/known_servers.toml"
+# Pre-trust the next certificate a server announces (`rosefsd tls stage`),
+# so certificate rotation does not interrupt mounts.
+accept_rotation = true
+
+# One table per server; the key is the host used in rosefs://HOST/share.
+[server.nas]
+address = "nas.lan:7420"
+# File containing the token printed by `rosefsd token add` (chmod 600).
+token_file = "/etc/rosefs/nas.token"
+# Certificate trust: preferably `rosefs trust add rosefs://nas/docs`, which stores the
+# fingerprint in known_servers. Static pins here are also possible:
+# fingerprints = ["sha256:…"]
+# revoked_fingerprints = ["sha256:…"]   # always refused, wins over every trust source
+# ca_file = "/etc/rosefs/ca.pem"        # alternative: WebPKI validation against a CA
+# Per-server overrides:
+# encryption = "token"         # transport encryption: "tls" | "token" | "none" | "ssh"
+# With encryption = "ssh" no token is needed, and the port in `address` is that of SSH. What is not
+# set is taken from the SSH configuration of the user who mounts (systemd: root):
+# ssh_user = "valentin"
+# ssh_key = "/home/valentin/.ssh/id_ed25519"   # without a passphrase
+# compression = false          # zstd on/off, independent of encryption (e.g. off for a fast LAN)
+# conflict_policy = "server-wins"
+# cache_max_size = "50G"
+# eviction_policy = "largest-first"

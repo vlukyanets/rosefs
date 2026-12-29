@@ -1,0 +1,11 @@
+# Mount /mnt/docs on first access (Windows-like "mapped drive" behaviour).
+# Enable this instead of the .mount unit: systemctl enable --now mnt-docs.automount
+[Unit]
+Description=Automount RoseFS share docs on nas
+
+[Automount]
+Where=/mnt/docs
+TimeoutIdleSec=0
+
+[Install]
+WantedBy=remote-fs.target

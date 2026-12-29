@@ -1,0 +1,38 @@
+[package]
+name = "rosefs-client"
+description = "RoseFS client: FUSE filesystem with offline cache and systemd mount helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "rosefs"
+path = "src/main.rs"
+
+[dependencies]
+rosefs-proto = { workspace = true, features = ["tokio"] }
+serde.workspace = true
+toml.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rustls.workspace = true
+tokio = { workspace = true, features = ["process"] }
+tokio-rustls.workspace = true
+parking_lot.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+libc.workspace = true
+fuser.workspace = true
+signal-hook.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

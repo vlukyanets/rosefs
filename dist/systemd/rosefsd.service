@@ -1,0 +1,42 @@
+[Unit]
+Description=RoseFS file server
+Documentation=https://github.com/vlukyanets/rosefs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/rosefsd -c /etc/rosefs/server.toml serve
+Restart=on-failure
+RestartSec=2
+# Hardening: the daemon only needs the shares and its config. Add every other
+# exported directory to ReadWritePaths= (`systemctl edit rosefsd`), or writing to it
+# fails with "Read-only file system". "-": the directory may be missing.
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=-/srv/rosefs -/etc/rosefs
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+PrivateDevices=true
+# What it needs to work with everybody's files, and to listen on ports below 1024.
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_NET_BIND_SERVICE
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
+# Not RestrictSUIDSGID=: it would refuse changing the mode of setgid directories.
+
+[Install]
+WantedBy=multi-user.target

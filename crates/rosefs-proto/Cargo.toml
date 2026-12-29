@@ -1,0 +1,29 @@
+[package]
+name = "rosefs-proto"
+description = "RoseFS wire protocol: messages, framing and path rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+tokio = ["dep:tokio"]
+
+[dependencies]
+serde.workspace = true
+serde_bytes.workspace = true
+rmp-serde.workspace = true
+sha2.workspace = true
+hmac.workspace = true
+ring.workspace = true
+rand.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+zstd.workspace = true
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+rmpv.workspace = true
+serde_json.workspace = true

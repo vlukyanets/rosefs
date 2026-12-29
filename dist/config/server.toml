@@ -1,0 +1,68 @@
+# RoseFS server configuration — /etc/rosefs/server.toml
+
+[server]
+# Addresses to listen on.
+listen = ["0.0.0.0:7420", "[::]:7420"]
+# Name announced to clients (defaults to the hostname).
+# name = "nas"
+# Token store, managed with `rosefsd token add|list|revoke`.
+tokens_file = "/etc/rosefs/tokens.toml"
+# Transport, must match the clients' setting. Tokens are never sent in any mode
+# (challenge-response).
+#   "tls"   (default) — TLS with a certificate (`rosefsd tls generate`); clients pin it
+#   "token" — encrypted and tamper-proof without certificates: keys come from each
+#             client's token plus a fresh X25519 exchange (forward secrecy)
+#   "none"  — plain TCP: file data and names travel in clear text and an active
+#             attacker can alter them; trusted networks only
+encryption = "tls"
+# Whether clients may use SSH (`encryption = "ssh"` on the client): they log in to the SSH server of
+# this machine, without a token, and have the rights of the SSH user. Independent of `listen` and
+# `encryption`; works without the service. That user must be able to read this file. If the name of
+# a share is not configured below, it is a directory in the user's home. See dist/ssh/README.md.
+ssh = false
+# A client's write lease is dropped if it is silent for this long.
+lease_timeout_secs = 60
+# Watch shares (inotify) and push change notifications, so clients see changes
+# made by others immediately instead of after their metadata TTL.
+# Needs enough inotify watches: one per directory (fs.inotify.max_user_watches).
+notifications = true
+# zstd compression of protocol frames (only used if the client asks for it), independent
+# of `encryption`. Default for shares without their own `compression`:
+#   "all"      — everything, including file contents (fastest on slow links)
+#   "metadata" — listings, attributes, notifications; file contents travel uncompressed
+#   "off"      — nothing
+# Security note: compressing a secret together with data an attacker can write into the
+# same file lets an attacker who also sees the traffic guess the secret from frame
+# lengths, even under TLS (CRIME/BREACH). With TLS, compressed frames are padded to 256
+# bytes, which makes this far more expensive but not impossible. Use "metadata" or "off"
+# for shares where secrets and untrusted data live in the same files.
+compression = "all"
+# Clients that may be connected at once, over all shares. At most a quarter of the files the
+# daemon may open (the hard limit, `LimitNOFILE=`; usually 524288).
+max_connections = 1024
+# Requests a single connection may have in flight at once.
+max_in_flight = 64
+
+[tls]
+# Create a self-signed pair with `rosefsd tls generate`;
+# clients pin it with the fingerprint printed by `rosefsd tls fingerprint`.
+cert = "/etc/rosefs/server.crt"
+key = "/etc/rosefs/server.key"
+# Certificate rotation without breaking clients:
+#   1. `rosefsd tls stage`    — creates next_cert/next_key; connected clients are told
+#                               its fingerprint over the trusted channel and pre-trust it
+#   2. wait until clients have connected at least once (or distribute it manually)
+#   3. `rosefsd tls activate` — next becomes current, old pair is kept as *.prev;
+#                               the daemon picks up the new files without a restart
+next_cert = "/etc/rosefs/server.next.crt"
+next_key = "/etc/rosefs/server.next.key"
+
+# One table per exported directory. The table name is the share name used in
+# rosefs://host/<share>.
+[share.docs]
+path = "/srv/rosefs/docs"
+# compression = "metadata"   # per-share override of server.compression
+
+[share.media]
+path = "/srv/rosefs/media"
+read_only = true

@@ -1,0 +1,28 @@
+# Export a host directory read-only over RoseFS.
+#   SHARE_DIR=/path/to/folder docker compose -f dist/docker/compose.yaml up -d
+#   docker compose -f dist/docker/compose.yaml logs rosefsd   # fingerprint + token
+services:
+  rosefsd:
+    build:
+      context: ../..
+    image: rosefsd
+    hostname: rosefs
+    restart: unless-stopped
+    ports:
+      - "7420:7420"
+    environment:
+      ROSEFS_SHARE: data
+      ROSEFS_ENCRYPTION: tls
+      # ROSEFS_TLS_SAN: "nas.lan,192.168.1.10"
+    volumes:
+      - ${SHARE_DIR:?set SHARE_DIR to the folder to share}:/share:ro
+      - rosefs-config:/etc/rosefs
+    # Root inside the container, but without privileges: only reading any file
+    # of the share (DAC_READ_SEARCH); the share itself is mounted read-only.
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+
+volumes:
+  rosefs-config:
