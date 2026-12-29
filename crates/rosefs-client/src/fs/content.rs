@@ -10,7 +10,7 @@ use crate::{
     blocks::{BLOCK_SIZE, BlockSet, MAX_FILE_SIZE, block_range, blocks_for},
     cache::{self, Entry, JournalOp, same_file, synthetic_attr},
 };
-use super::{Inner, Res, attributes::MAX_STALE_ANSWERS, handles::Handle, io_errno, parent_path};
+use super::{Inner, Res, attributes::MAX_STALE_ANSWERS, handles::Handle, io_errno, parent_path, tgid};
 
 /// How long to wait until the server can keep another file open.
 const BUSY_PATIENCE: Duration = Duration::from_secs(5);
@@ -374,7 +374,8 @@ impl Inner {
         Ok(Some(self.add_handle(ino, path, opened, false, false)))
     }
 
-    pub(super) fn do_open(&self, pid: u32, ino: u64, flags: i32) -> Res<u64> {
+    pub(super) fn do_open(&self, thread: u32, ino: u64, flags: i32) -> Res<u64> {
+        let pid = tgid(thread);
         let path = self.path_of(ino)?;
         let trunc = flags & libc::O_TRUNC != 0;
         let write = is_writer(flags);
@@ -388,7 +389,7 @@ impl Inner {
             let _file_lock = self.shared.locks.lock(&path);
             let _opening = self.shared.start_opening(&path);
             let (lease, fresh) = if write { self.lease_for_open(&path)? } else { (None, None) };
-            let known = |size: u64| match self.inodes.lock().unwrap().may_open(ino, size, write) {
+            let known = |size: u64| match self.inodes.lock().unwrap().may_open(ino, size, write, thread) {
                 true => Ok(()),
                 false => Err(libc::ESTALE),
             };

@@ -33,8 +33,9 @@ How the client serves FUSE requests, and how it mounts and unmounts. The upload 
   content under the cache lock, and fail with `ESTALE` (the kernel looks the name up again and repeats the
   open). `Shared::start_opening` keeps eviction away until the handle is registered.
 - **The kernel appends and ends reading at the size it knows**: `Inodes::may_open` answers `ESTALE` if the
-  file has another size by now, after the cache got the new attributes. Readers are sent back once per second
-  at most, writers always.
+  file has another size by now, after the cache got the new attributes. The kernel tries again only once, so a
+  reading thread is let in the second time; writers never. Not once per second and file: a file that another client
+  changes more often was read only up to its old size.
 - **O_TRUNC** is passed to `open` (`FUSE_ATOMIC_O_TRUNC`), so overwriting fetches nothing and works offline
   for files that are not cached; the base is then the version last seen. The data file is truncated in place:
   other open handles see the new content.

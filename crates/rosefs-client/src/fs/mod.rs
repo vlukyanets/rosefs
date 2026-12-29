@@ -405,7 +405,7 @@ impl Filesystem for RoseFs {
 
     fn open(&mut self, req: &Request<'_>, ino: u64, flags: i32, reply: ReplyOpen) {
         let pid = req.pid();
-        self.run(move |fs| match fs.do_open(tgid(pid), ino, flags) {
+        self.run(move |fs| match fs.do_open(pid, ino, flags) {
             Ok(fh) => reply.opened(fh, 0),
             Err(e) => reply.error(e),
         });
